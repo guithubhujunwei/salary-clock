@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>打工人的财富时钟</title>
+    <style>
+        /* ===== 基础重置与全局 ===== */
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow-x: hidden;
+        }
+
+        body {
+            background: #0a0a0f;
+            color: #e0e0e0;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            min-height: 100vh;
+            position: relative;
+        }
+
+        /* ===== 背景Canvas ===== */
+        #coin-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ===== 应用主容器 ===== */
+        #app {
+            position: relative;
+            z-index: 1;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 40px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 30px;
+        }
+
+        /* ===== 顶部输入区 ===== */
+        #input-area {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            max-width: 600px;
+        }
+
+        #salary-input {
+            flex: 1;
+            padding: 14px 20px;
+            font-size: 1.1rem;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            background: rgba(20, 20, 30, 0.8);
+            border: 2px solid rgba(255, 215, 0, 0.4);
+            border-radius: 8px;
+            color: #ffffff;
+            outline: none;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        #salary-input::placeholder {
+            color: rgba(224, 224, 224, 0.5);
+        }
+
+        #salary-input:focus {
+            border-color: #ffd700;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.3);
+        }
+
+        #confirm-btn {
+            padding: 14px 32px;
+            font-size: 1.1rem;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            background: linear-gradient(135deg, rgba(255, 215, 0, 0.2), rgba(255, 215, 0, 0.1));
+            border: 2px solid #ffd700;
+            border-radius: 8px;
+            color: #ffd700;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+
+        #confirm-btn:hover {
+            background: linear-gradient(135deg, rgba(255, 215, 0, 0.4), rgba(255, 215, 0, 0.2));
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.4);
+            transform: translateY(-2px);
+        }
+
+        #confirm-btn:active {
+            transform: translateY(0);
+        }
+
+        /* ===== 中部核心显示区 ===== */
+        #core-display {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            width: 100%;
+        }
+
+        /* 状态指示器 */
+        #status-indicator {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            transition: background-color 0.5s, box-shadow 0.5s;
+        }
+
+        #status-indicator.status-working {
+            background-color: #00ff88;
+            box-shadow: 0 0 10px rgba(0, 255, 136, 0.6), 0 0 20px rgba(0, 255, 136, 0.3);
+        }
+
+        #status-indicator.status-resting {
+            background-color: #888888;
+            box-shadow: 0 0 10px rgba(136, 136, 136, 0.4);
+        }
+
+        /* 核心数字显示 */
+        #core-earnings {
+            font-size: 6rem;
+            color: #ffd700;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.5), 0 0 60px rgba(255, 215, 0, 0.3);
+            font-weight: bold;
+            letter-spacing: 2px;
+            animation: glow-pulse 3s ease-in-out infinite;
+            text-align: center;
+            line-height: 1.2;
+        }
+
+        @keyframes glow-pulse {
+            0%, 100% {
+                text-shadow: 0 0 20px rgba(255, 215, 0, 0.5), 0 0 60px rgba(255, 215, 0, 0.3);
+            }
+            50% {
+                text-shadow: 0 0 30px rgba(255, 215, 0, 0.7), 0 0 80px rgba(255, 215, 0, 0.5), 0 0 120px rgba(255, 215, 0, 0.2);
+            }
+        }
+
+        /* ===== 下部信息面板区 ===== */
+        #info-panels {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            width: 100%;
+            max-width: 1000px;
+        }
+
+        .panel {
+            background: rgba(20, 20, 30, 0.7);
+            border: 1px solid rgba(255, 215, 0, 0.2);
+            border-radius: 12px;
+            padding: 24px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            transition: border-color 0.3s, box-shadow 0.3s, transform 0.3s;
+            backdrop-filter: blur(4px);
+        }
+
+        .panel:hover {
+            border-color: rgba(255, 215, 0, 0.5);
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.15);
+            transform: translateY(-3px);
+        }
+
+        .panel-label {
+            font-size: 0.9rem;
+            color: #ffd700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            opacity: 0.9;
+        }
+
+        .panel-value {
+            font-size: 1.8rem;
+            color: #ffffff;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        /* ===== 响应式适配 ===== */
+        @media (max-width: 768px) {
+            #core-earnings {
+                font-size: 3.5rem;
+            }
+
+            #info-panels {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 15px;
+            }
+
+            .panel-value {
+                font-size: 1.4rem;
+            }
+
+            #input-area {
+                flex-direction: column;
+                width: 100%;
+            }
+
+            #salary-input, #confirm-btn {
+                width: 100%;
+            }
+        }
+
+        @media (max-width: 480px) {
+            #core-earnings {
+                font-size: 2.5rem;
+            }
+
+            #info-panels {
+                grid-template-columns: 1fr;
+            }
+
+            #app {
+                padding: 20px 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="coin-canvas"></canvas>
+
+    <div id="app">
+        <!-- 顶部输入区 -->
+        <header id="input-area">
+            <input id="salary-input" type="text" placeholder="输入月薪（元）" autocomplete="off">
+            <button id="confirm-btn">确认</button>
+        </header>
+
+        <!-- 中部核心显示区 -->
+        <main id="core-display">
+            <div id="status-indicator" class="status-working"></div>
+            <div id="core-earnings">¥--.--</div>
+        </main>
+
+        <!-- 下部信息面板区 -->
+        <section id="info-panels">
+            <div class="panel" id="panel-hourly">
+                <div class="panel-label">时薪</div>
+                <div class="panel-value">--</div>
+            </div>
+            <div class="panel" id="panel-daily">
+                <div class="panel-label">日薪</div>
+                <div class="panel-value">--</div>
+            </div>
+            <div class="panel" id="panel-workdays">
+                <div class="panel-label">本月工作日</div>
+                <div class="panel-value">--</div>
+            </div>
+            <div class="panel" id="panel-monthly">
+                <div class="panel-label">本月应得</div>
+                <div class="panel-value">--</div>
+            </div>
+            <div class="panel" id="panel-yearly">
+                <div class="panel-label">年薪</div>
+                <div class="panel-value">--</div>
+            </div>
+            <div class="panel" id="panel-remaining">
+                <div class="panel-label">距离下班</div>
+                <div class="panel-value">--</div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // ===== Canvas初始化 =====
+        (function initCanvas() {
+            const canvas = document.getElementById('coin-canvas');
+            const ctx = canvas.getContext('2d');
+
+            function resizeCanvas() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+        })();
+
+        // <!-- SECTION: static-holidays -->
+
+        // ===== localStorage模块 =====
+        const STORAGE_KEY = 'salary_clock_monthly_salary';
+        const LAST_BURST_KEY = 'salary_clock_last_burst';
+        let monthlySalary = null;
+        let NEED_RESET = false;
+
+        /**
+         * 存储月薪到localStorage
+         *
+         * @param {string|number} value 月薪值
+         * @return {boolean} 是否存储成功
+         */
+        function saveSalary(value) {
+            const num = parseFloat(value);
+            if (isNaN(num) || num < 1 || num > 99999999) return false;
+            monthlySalary = num;
+            NEED_RESET = true;
+            try {
+                localStorage.setItem(STORAGE_KEY, String(num));
+                return true;
+            } catch (e) {
+                return false; // localStorage已满，静默失败
+            }
+        }
+
+        /**
+         * 从localStorage读取并验证月薪
+         *
+         * @return {number|null} 有效的月薪数字，或null
+         */
+        function loadSalary() {
+            try {
+                const stored = localStorage.getItem(STORAGE_KEY);
+                if (!stored) return null;
+                const num = parseFloat(stored);
+                if (isNaN(num) || num < 1 || num > 99999999) {
+                    localStorage.removeItem(STORAGE_KEY);
+                    return null;
+                }
+                monthlySalary = num;
+                return num;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        /**
+         * 验证并清理输入值，仅允许数字和最多2位小数
+         *
+         * @param {string} value 原始输入
+         * @return {string} 清理后的字符串
+         */
+        function validateInput(value) {
+            let cleaned = value.replace(/[^\d.]/g, '');
+            const firstDot = cleaned.indexOf('.');
+            if (firstDot !== -1) {
+                cleaned = cleaned.substring(0, firstDot + 1) + cleaned.substring(firstDot + 1).replace(/\./g, '');
+                cleaned = cleaned.substring(0, firstDot + 3);
+            }
+            return cleaned;
+        }
+
+        // 输入框事件绑定
+        (function initInput() {
+            const input = document.getElementById('salary-input');
+            const confirmBtn = document.getElementById('confirm-btn');
+
+            input.addEventListener('input', function (e) {
+                const pos = input.selectionStart;
+                const cleaned = validateInput(input.value);
+                input.value = cleaned;
+                const newPos = Math.min(pos, cleaned.length);
+                input.setSelectionRange(newPos, newPos);
+            });
+
+            function handleSubmit() {
+                const raw = input.value.trim();
+                if (!raw) return;
+                const success = saveSalary(raw);
+                if (success) {
+                    input.style.borderColor = '#00ff88';
+                    input.style.boxShadow = '0 0 15px rgba(0, 255, 136, 0.3)';
+                    setTimeout(function () {
+                        input.style.borderColor = 'rgba(255, 215, 0, 0.4)';
+                        input.style.boxShadow = 'none';
+                    }, 1000);
+                }
+            }
+
+            confirmBtn.addEventListener('click', handleSubmit);
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') handleSubmit();
+            });
+
+            // 自动恢复
+            const restored = loadSalary();
+            if (restored) {
+                input.value = String(restored);
+            }
+        })();
+
+        // ===== 日历计算引擎 =====
+        const WORK_START_HOUR = 9;
+        const WORK_END_HOUR = 18;
+        const WORK_HOURS_PER_DAY = 9;
+
+        // 静态节假日fallback数据（仅2025-2026）
+        const STATIC_HOLIDAYS = {
+            "2025-01-01": { holiday: true, type: "休", name: "元旦" },
+            "2025-01-26": { holiday: false, type: "班", name: "春节前补班" },
+            "2025-01-28": { holiday: true, type: "休", name: "除夕" },
+            "2025-01-29": { holiday: true, type: "休", name: "初一" },
+            "2025-01-30": { holiday: true, type: "休", name: "初二" },
+            "2025-01-31": { holiday: true, type: "休", name: "初三" },
+            "2025-02-01": { holiday: true, type: "休", name: "初四" },
+            "2025-02-02": { holiday: true, type: "休", name: "初五" },
+            "2025-02-03": { holiday: true, type: "休", name: "初六" },
+            "2025-02-04": { holiday: true, type: "休", name: "初七" },
+            "2025-02-08": { holiday: false, type: "班", name: "春节后补班" },
+            "2025-04-04": { holiday: true, type: "休", name: "清明节" },
+            "2025-04-05": { holiday: true, type: "休", name: "清明节" },
+            "2025-04-06": { holiday: true, type: "休", name: "清明节" },
+            "2025-04-27": { holiday: false, type: "班", name: "劳动节前补班" },
+            "2025-05-01": { holiday: true, type: "休", name: "劳动节" },
+            "2025-05-02": { holiday: true, type: "休", name: "劳动节" },
+            "2025-05-03": { holiday: true, type: "休", name: "劳动节" },
+            "2025-05-04": { holiday: true, type: "休", name: "劳动节" },
+            "2025-05-05": { holiday: true, type: "休", name: "劳动节" },
+            "2025-05-31": { holiday: true, type: "休", name: "端午节" },
+            "2025-06-01": { holiday: true, type: "休", name: "端午节" },
+            "2025-06-02": { holiday: true, type: "休", name: "端午节" },
+            "2025-09-28": { holiday: false, type: "班", name: "国庆节前补班" },
+            "2025-10-01": { holiday: true, type: "休", name: "国庆节" },
+            "2025-10-02": { holiday: true, type: "休", name: "国庆节" },
+            "2025-10-03": { holiday: true, type: "休", name: "国庆节" },
+            "2025-10-04": { holiday: true, type: "休", name: "国庆节" },
+            "2025-10-05": { holiday: true, type: "休", name: "国庆节" },
+            "2025-10-06": { holiday: true, type: "休", name: "中秋节" },
+            "2025-10-07": { holiday: true, type: "休", name: "国庆节" },
+            "2025-10-08": { holiday: true, type: "休", name: "国庆节" },
+            "2025-10-11": { holiday: false, type: "班", name: "国庆节后补班" },
+            "2026-01-01": { holiday: true, type: "休", name: "元旦" },
+            "2026-01-02": { holiday: true, type: "休", name: "元旦" },
+            "2026-01-03": { holiday: true, type: "休", name: "元旦" },
+            "2026-01-04": { holiday: false, type: "班", name: "元旦后补班" },
+            "2026-02-14": { holiday: false, type: "班", name: "春节前补班" },
+            "2026-02-15": { holiday: true, type: "休", name: "春节" },
+            "2026-02-16": { holiday: true, type: "休", name: "除夕" },
+            "2026-02-17": { holiday: true, type: "休", name: "初一" },
+            "2026-02-18": { holiday: true, type: "休", name: "初二" },
+            "2026-02-19": { holiday: true, type: "休", name: "初三" },
+            "2026-02-20": { holiday: true, type: "休", name: "初四" },
+            "2026-02-21": { holiday: true, type: "休", name: "初五" },
+            "2026-02-22": { holiday: true, type: "休", name: "初六" },
+            "2026-02-23": { holiday: true, type: "休", name: "初七" },
+            "2026-02-28": { holiday: false, type: "班", name: "春节后补班" },
+            "2026-04-04": { holiday: true, type: "休", name: "清明节" },
+            "2026-04-05": { holiday: true, type: "休", name: "清明节" },
+            "2026-04-06": { holiday: true, type: "休", name: "清明节" },
+            "2026-05-01": { holiday: true, type: "休", name: "劳动节" },
+            "2026-05-02": { holiday: true, type: "休", name: "劳动节" },
+            "2026-05-03": { holiday: true, type: "休", name: "劳动节" },
+            "2026-05-04": { holiday: true, type: "休", name: "劳动节" },
+            "2026-05-05": { holiday: true, type: "休", name: "劳动节" },
+            "2026-05-09": { holiday: false, type: "班", name: "劳动节后补班" },
+            "2026-06-19": { holiday: true, type: "休", name: "端午节" },
+            "2026-06-20": { holiday: true, type: "休", name: "端午节" },
+            "2026-06-21": { holiday: true, type: "休", name: "端午节" },
+            "2026-09-20": { holiday: false, type: "班", name: "中秋节前补班" },
+            "2026-09-25": { holiday: true, type: "休", name: "中秋节" },
+            "2026-09-26": { holiday: true, type: "休", name: "中秋节" },
+            "2026-09-27": { holiday: true, type: "休", name: "中秋节" },
+            "2026-10-01": { holiday: true, type: "休", name: "国庆节" },
+            "2026-10-02": { holiday: true, type: "休", name: "国庆节" },
+            "2026-10-03": { holiday: true, type: "休", name: "国庆节" },
+            "2026-10-04": { holiday: true, type: "休", name: "国庆节" },
+            "2026-10-05": { holiday: true, type: "休", name: "国庆节" },
+            "2026-10-06": { holiday: true, type: "休", name: "国庆节" },
+            "2026-10-07": { holiday: true, type: "休", name: "国庆节" },
+            "2026-10-10": { holiday: false, type: "班", name: "国庆节后补班" }
+        };
+
+        // API节假日缓存（MM-DD格式key）
+        let apiHolidays = null;
+
+        /**
+         * 异步加载API节假日数据
+         * 三层次fallback第一层：优先从timor.tech API获取
+         *
+         * @return {boolean} 是否成功获取API数据
+         */
+        async function fetchHolidayData() {
+            try {
+                const year = new Date().getFullYear();
+                const resp = await fetch('https://timor.tech/api/holiday/year/' + year + '?type=Y');
+                if (!resp.ok) throw new Error('API error');
+                const data = await resp.json();
+                if (data.code === 0 && data.holiday) {
+                    apiHolidays = data.holiday;  // MM-DD格式的key
+                    return true;
+                }
+            } catch (e) {
+                // API失败，静默降级
+            }
+            return false;
+        }
+
+        /**
+         * 获取指定日期的节假日属性
+         * 三层次fallback：API → 静态数据 → 无特殊标记(null)
+         *
+         * @param {Date} date 日期对象，默认当前日期
+         * @return {Object|null} 节假日信息对象，或null(无特殊标记)
+         */
+        function getHolidayInfo(date) {
+            if (!date) date = new Date();
+            const year = date.getFullYear();
+            const mm = String(date.getMonth() + 1).padStart(2, '0');
+            const dd = String(date.getDate()).padStart(2, '0');
+            const mmdd = mm + '-' + dd;
+            const yyyymmdd = year + '-' + mmdd;
+
+            // 第一层：先查API数据（MM-DD格式key）
+            if (apiHolidays && apiHolidays[mmdd]) {
+                return apiHolidays[mmdd];  // {holiday: bool, name: ...}
+            }
+            // 第二层：查静态数据（YYYY-MM-DD格式key）
+            if (STATIC_HOLIDAYS[yyyymmdd]) {
+                return STATIC_HOLIDAYS[yyyymmdd];  // {holiday: bool, type: "休"/"班", name: ...}
+            }
+            // 第三层：无特殊标记，返回null（纯周末判断）
+            return null;
+        }
+
+        /**
+         * 判断是否为工作日
+         * 周一至周五=工作日，排除法定假日，包含调休上班日
+         *
+         * @param {Date} date 日期对象，默认当前日期
+         * @return {boolean} 是否为工作日
+         */
+        function isWorkingDay(date) {
+            if (!date) date = new Date();
+            const dayOfWeek = date.getDay(); // 0=周日, 6=周六
+            const isWeekend = (dayOfWeek === 0 || dayOfWeek === 6);
+            const holidayInfo = getHolidayInfo(date);
+
+            if (holidayInfo) {
+                // API: holiday=false 或 静态: type="班" = 调休上班日
+                const isMakeupWork = (holidayInfo.holiday === false) || (holidayInfo.type === '班');
+                if (isMakeupWork) return true;
+                // 法定节假日=休息日
+                return false;
+            }
+
+            // 无特殊标记：周一至周五=工作日，周末=非工作日
+            return !isWeekend;
+        }
+
+        /**
+         * 判断当前时刻是否在工作时间内（9:00-18:00）
+         *
+         * @param {Date} date 日期时间对象，默认当前时间
+         * @return {boolean} 是否在工作时间内
+         */
+        function isInWorkingHours(date) {
+            if (!date) date = new Date();
+            if (!isWorkingDay(date)) return false;
+            const hours = date.getHours();
+            const minutes = date.getMinutes();
+            const totalMinutes = hours * 60 + minutes;
+            const startMinutes = WORK_START_HOUR * 60;
+            const endMinutes = WORK_END_HOUR * 60;
+            return totalMinutes >= startMinutes && totalMinutes < endMinutes;
+        }
+
+        /**
+         * 获取当月第一个工作日
+         *
+         * @param {number} year 年份
+         * @param {number} month 月份（0-11，JS Date标准）
+         * @return {Date|null} 第一个工作日Date对象，或null
+         */
+        function getFirstWorkingDayOfMonth(year, month) {
+            const date = new Date(year, month, 1);
+            while (date.getMonth() === month) {
+                if (isWorkingDay(date)) return new Date(date);
+                date.setDate(date.getDate() + 1);
+            }
+            return null;
+        }
+
+        /**
+         * 获取当月所有工作日列表及数量
+         *
+         * @param {number} year 年份
+         * @param {number} month 月份（0-11，JS Date标准）
+         * @return {Object} {days: Date[], count: number}
+         */
+        function getWorkingDaysInMonth(year, month) {
+            const days = [];
+            const date = new Date(year, month, 1);
+            while (date.getMonth() === month) {
+                if (isWorkingDay(date)) days.push(new Date(date));
+                date.setDate(date.getDate() + 1);
+            }
+            return { days: days, count: days.length };
+        }
+
+        /**
+         * 计算当月从第一个工作日到指定时间的累计工作秒数
+         * 完整工作日=9小时，当天按实际工作时间计算
+         *
+         * @param {number} year 年份
+         * @param {number} month 月份（0-11，JS Date标准）
+         * @param {Date} now 当前时间，默认new Date()
+         * @return {number} 累计工作秒数
+         */
+        function getWorkedSecondsInMonth(year, month, now) {
+            if (!now) now = new Date();
+            const firstWorkingDay = getFirstWorkingDayOfMonth(year, month);
+            if (!firstWorkingDay || now < firstWorkingDay) return 0;
+
+            const result = getWorkingDaysInMonth(year, month);
+            const days = result.days;
+            let totalSeconds = 0;
+
+            for (let i = 0; i < days.length; i++) {
+                const d = days[i];
+                if (d.toDateString() === now.toDateString()) {
+                    // 今天：按实际已工作时间计算
+                    if (isInWorkingHours(now)) {
+                        const hours = now.getHours();
+                        const minutes = now.getMinutes();
+                        const seconds = now.getSeconds();
+                        totalSeconds += ((hours - WORK_START_HOUR) * 3600) + (minutes * 60) + seconds;
+                    } else if (now.getHours() >= WORK_END_HOUR) {
+                        // 已下班：完整工作日
+                        totalSeconds += WORK_HOURS_PER_DAY * 3600;
+                    }
+                    // 工作日前但未到上班时间：0秒
+                } else if (d < now) {
+                    // 过去的完整工作日
+                    totalSeconds += WORK_HOURS_PER_DAY * 3600;
+                }
+            }
+            return totalSeconds;
+        }
+
+        // 页面加载时尝试获取API节假日数据（异步，不阻塞渲染）
+        fetchHolidayData();
+
+        // ===== Canvas撒金币粒子系统 =====
+        let coinParticles = [];
+        let coinAnimationId = null;
+        let lastCoinSpawn = 0;
+        let coinPaused = false;
+        const MAX_PARTICLES = 80;
+        const IDLE_RATE = 1; // 每秒1-3个
+        const BURST_COUNT_MIN = 20;
+        const BURST_COUNT_MAX = 30;
+        const GRAVITY = 120; // 像素/秒²
+        const HORIZONTAL_DRIFT = 30; // 水平漂移范围
+
+        // 金币粒子类
+        class CoinParticle {
+            constructor(x, y, vx, vy, scale) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx || (Math.random() - 0.5) * 60;
+                this.vy = vy || (Math.random() * 120 + 40);
+                this.rotation = Math.random() * Math.PI * 2;
+                this.rotSpeed = (Math.random() - 0.5) * 4;
+                this.scale = scale || (Math.random() * 0.5 + 0.5);
+                this.opacity = 1;
+                this.lifespan = 1; // 1=满生命, 0=消失
+            }
+
+            update(dt) {
+                this.vy += GRAVITY * dt;
+                this.x += this.vx * dt;
+                this.y += this.vy * dt;
+                this.rotation += this.rotSpeed * dt;
+                this.lifespan -= dt * 0.15; // 约6-7秒消失
+                this.opacity = Math.max(0, this.lifespan);
+            }
+
+            isDead() {
+                const canvas = document.getElementById('coin-canvas');
+                const h = canvas ? canvas.height : window.innerHeight;
+                return this.lifespan <= 0 || this.y > h + 50;
+            }
+        }
+
+        // 绘制单个金币
+        function drawCoin(ctx, particle) {
+            ctx.save();
+            ctx.translate(particle.x, particle.y);
+            ctx.rotate(particle.rotation);
+            ctx.scale(particle.scale, particle.scale);
+            ctx.globalAlpha = particle.opacity;
+
+            const radius = 18;
+            
+            // 金币主体 - 径向渐变
+            const gradient = ctx.createRadialGradient(-3, -3, 1, 0, 0, radius);
+            gradient.addColorStop(0, '#ffe680');
+            gradient.addColorStop(0.5, '#ffd700');
+            gradient.addColorStop(0.8, '#cc9900');
+            gradient.addColorStop(1, '#996600');
+            
+            ctx.beginPath();
+            ctx.arc(0, 0, radius, 0, Math.PI * 2);
+            ctx.fillStyle = gradient;
+            ctx.fill();
+            
+            // 金币边缘
+            ctx.strokeStyle = '#804d00';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            
+            // 内圈装饰
+            ctx.beginPath();
+            ctx.arc(0, 0, radius - 4, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(180,140,30,0.6)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            
+            // ¥ 符号
+            ctx.fillStyle = '#996600';
+            ctx.font = 'bold 16px "Consolas", "Monaco", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('¥', 0, 0);
+            
+            ctx.restore();
+        }
+
+        // Canvas动画主循环
+        function startCoinAnimation() {
+            const canvas = document.getElementById('coin-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            let lastTime = performance.now();
+            
+            function animate(currentTime) {
+                if (coinPaused) {
+                    coinAnimationId = requestAnimationFrame(animate);
+                    return;
+                }
+                
+                const dt = Math.min((currentTime - lastTime) / 1000, 0.1); // 防止大帧跳跃
+                lastTime = currentTime;
+                
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                // 更新粒子
+                for (let i = coinParticles.length - 1; i >= 0; i--) {
+                    coinParticles[i].update(dt);
+                    if (coinParticles[i].isDead()) {
+                        coinParticles.splice(i, 1);
+                    }
+                }
+                
+                // 持续生成
+                if (!coinPaused && coinParticles.length < MAX_PARTICLES) {
+                    if (currentTime - lastCoinSpawn > (1000 / (IDLE_RATE + Math.random() * 2))) {
+                        spawnIdleCoins(canvas.width);
+                        lastCoinSpawn = currentTime;
+                    }
+                }
+                
+                // 绘制所有粒子
+                for (const p of coinParticles) {
+                    drawCoin(ctx, p);
+                }
+                
+                coinAnimationId = requestAnimationFrame(animate);
+            }
+            
+            coinAnimationId = requestAnimationFrame(animate);
+        }
+
+        // 生成持续飘落金币
+        function spawnIdleCoins(canvasWidth) {
+            const count = 1;
+            for (let i = 0; i < count; i++) {
+                const x = Math.random() * canvasWidth;
+                const y = -30 - Math.random() * 50;
+                const particle = new CoinParticle(
+                    x,
+                    y,
+                    (Math.random() - 0.5) * HORIZONTAL_DRIFT,
+                    Math.random() * 80 + 40,
+                    Math.random() * 0.5 + 0.3
+                );
+                if (coinParticles.length < MAX_PARTICLES) {
+                    coinParticles.push(particle);
+                }
+            }
+        }
+
+        // 爆发模式 - 从画面中央散开
+        function spawnBurstCoins() {
+            const canvas = document.getElementById('coin-canvas');
+            const cx = canvas ? canvas.width / 2 : window.innerWidth / 2;
+            const cy = (canvas ? canvas.height : window.innerHeight) * 0.4;
+            const count = Math.floor(Math.random() * (BURST_COUNT_MAX - BURST_COUNT_MIN + 1)) + BURST_COUNT_MIN;
+            
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+                const speed = Math.random() * 300 + 150;
+                const particle = new CoinParticle(
+                    cx + (Math.random() - 0.5) * 20,
+                    cy + (Math.random() - 0.5) * 20,
+                    Math.cos(angle) * speed,
+                    Math.sin(angle) * speed - 100,
+                    Math.random() * 0.6 + 0.6
+                );
+                if (coinParticles.length < MAX_PARTICLES) {
+                    coinParticles.push(particle);
+                }
+            }
+        }
+
+        // 全局触发函数 - 供里程碑调用
+        function triggerCoinBurst() {
+            spawnBurstCoins();
+        }
+
+        // 暂停/恢复 - 供整合层调用
+        function setCoinPaused(paused) {
+            coinPaused = paused;
+        }
+
+        // 页面加载时启动动画
+        startCoinAnimation();
+
+        // ===== 工资实时计算引擎 =====
+        let hourlyRate = 0;
+        let secondRate = 0;
+        let currentEarnings = 0;
+        let lastKnownEarnings = 0;
+        let calcAnimationId = null;
+        let syncIntervalId = null;
+        let lastSyncTime = 0;
+        let workingDaysCount = 0;
+        let lastBurstMilestone = 0;
+
+        // 从localStorage加载上次金币爆发里程碑
+        try {
+            const stored = localStorage.getItem('salary_clock_last_burst');
+            if (stored) lastBurstMilestone = parseInt(stored, 10);
+        } catch(e) {}
+
+        // 计算时薪
+        function getHourlyRate(monthlySalary, wdCount) {
+            if (!monthlySalary || !wdCount || wdCount <= 0) return 0;
+            return monthlySalary / wdCount / WORK_HOURS_PER_DAY;
+        }
+
+        // 计算每秒工资
+        function getSecondRate(hourly) {
+            if (!hourly || hourly <= 0) return 0;
+            return hourly / 3600;
+        }
+
+        // 计算当前累计收入（基于实时时钟）
+        function getCurrentEarnings() {
+            if (!monthlySalary) return 0;
+            const now = new Date();
+            const workedSeconds = getWorkedSecondsInMonth(now.getFullYear(), now.getMonth(), now);
+            return workedSeconds * secondRate;
+        }
+
+        // 检查并触发金币爆发
+        function checkBurstMilestone() {
+            const milestone = Math.floor(currentEarnings / 100) * 100;
+            if (milestone > lastBurstMilestone && milestone > 0 && triggerCoinBurst) {
+                triggerCoinBurst();
+                lastBurstMilestone = milestone;
+                try { localStorage.setItem('salary_clock_last_burst', String(milestone)); } catch(e) {}
+            }
+        }
+
+        // 更新收入（由rAF和setInterval调用）
+        function updateEarnings() {
+            if (!monthlySalary) return;
+
+            if (NEED_RESET) {
+                NEED_RESET = false;
+                const now = new Date();
+                const result = getWorkingDaysInMonth(now.getFullYear(), now.getMonth());
+                workingDaysCount = result.count;
+                hourlyRate = getHourlyRate(monthlySalary, workingDaysCount);
+                secondRate = getSecondRate(hourlyRate);
+                lastBurstMilestone = 0;
+            }
+
+            if (workingDaysCount === 0) return;
+
+            const working = isInWorkingHours(new Date());
+
+            // 控制金币动画暂停
+            if (setCoinPaused) setCoinPaused(!working);
+
+            // 计算当前收入
+            currentEarnings = getCurrentEarnings();
+
+            // 金币里程碑检查
+            checkBurstMilestone();
+
+            // 更新UI（调用显示模块函数，如果存在）
+            if (typeof updateDisplay === 'function') {
+                updateDisplay(currentEarnings);
+            }
+        }
+
+        // 时钟同步修复
+        function syncClock() {
+            const now = Date.now();
+            if (!monthlySalary || !workingDaysCount) return;
+
+            // 检查漂移
+            if (lastSyncTime && (now - lastSyncTime) > 2000) {
+                updateEarnings();
+            }
+            lastSyncTime = now;
+        }
+
+        // 启动实时计算
+        function startCalculation() {
+            // rAF循环 - 流畅更新
+            function calcLoop() {
+                updateEarnings();
+                calcAnimationId = requestAnimationFrame(calcLoop);
+            }
+            calcAnimationId = requestAnimationFrame(calcLoop);
+
+            // setInterval备份 - 时钟同步
+            syncIntervalId = setInterval(syncClock, 1000);
+        }
+
+        // 页面加载时启动
+        startCalculation();
+
+        // ===== 数据显示面板 =====
+        let lastInfoUpdate = 0;
+        const INFO_UPDATE_INTERVAL = 10000; // 10秒
+
+        // 格式化货币（¥x,xxx.xx）
+        function formatCurrency(value) {
+            if (value === null || value === undefined || isNaN(value)) return '¥--.--';
+            const parts = value.toFixed(2).split('.');
+            parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+            return '¥' + parts.join('.');
+        }
+
+        // 格式化时间差
+        function formatTimeRemaining(hours, minutes) {
+            if (hours > 0) {
+                return hours + '小时' + minutes + '分';
+            }
+            return minutes + '分钟';
+        }
+
+        // 获取距下班剩余时间
+        function getTimeUntilEndOfWork() {
+            const now = new Date();
+            if (!isWorkingDay(now)) return { text: '休息日', status: 'resting' };
+
+            const currentMinutes = now.getHours() * 60 + now.getMinutes();
+            const startMinutes = WORK_START_HOUR * 60;
+            const endMinutes = WORK_END_HOUR * 60;
+
+            if (currentMinutes < startMinutes) {
+                const remain = startMinutes - currentMinutes;
+                return { text: formatTimeRemaining(Math.floor(remain/60), remain%60) + '后上班', status: 'resting' };
+            }
+            if (currentMinutes >= endMinutes) {
+                return { text: '已下班', status: 'resting' };
+            }
+
+            const remain = endMinutes - currentMinutes;
+            return { text: formatTimeRemaining(Math.floor(remain/60), remain%60), status: 'working' };
+        }
+
+        // 核心更新函数
+        function updateDisplay(earnings) {
+            const now = Date.now();
+
+            // 核心数字 — 每100ms更新
+            const coreEl = document.getElementById('core-earnings');
+            if (coreEl) {
+                coreEl.textContent = formatCurrency(earnings);
+            }
+
+            // 信息面板 — 每10秒更新
+            if (now - lastInfoUpdate < INFO_UPDATE_INTERVAL) return;
+            lastInfoUpdate = now;
+
+            // 状态指示器
+            const statusEl = document.getElementById('status-indicator');
+            const working = isInWorkingHours(new Date());
+            if (statusEl) {
+                statusEl.className = working ? 'status-working' : 'status-resting';
+            }
+
+            // 时薪
+            const panelHourly = document.querySelector('#panel-hourly .panel-value');
+            if (panelHourly) panelHourly.textContent = formatCurrency(hourlyRate) + '/小时';
+
+            // 日薪
+            const panelDaily = document.querySelector('#panel-daily .panel-value');
+            if (panelDaily) panelDaily.textContent = formatCurrency(hourlyRate * WORK_HOURS_PER_DAY) + '/天';
+
+            // 本月工作日
+            const now2 = new Date();
+            const { days, count } = getWorkingDaysInMonth(now2.getFullYear(), now2.getMonth());
+            let workedDays = 0;
+            for (const d of days) {
+                if (d <= now2) workedDays++;
+            }
+            const panelWorkdays = document.querySelector('#panel-workdays .panel-value');
+            if (panelWorkdays) panelWorkdays.textContent = workedDays + '/' + count + '天';
+
+            // 本月应得
+            const panelMonthly = document.querySelector('#panel-monthly .panel-value');
+            if (panelMonthly && monthlySalary) panelMonthly.textContent = formatCurrency(monthlySalary);
+
+            // 年薪
+            const panelYearly = document.querySelector('#panel-yearly .panel-value');
+            if (panelYearly && monthlySalary) panelYearly.textContent = formatCurrency(monthlySalary * 12);
+
+            // 距下班
+            const timeInfo = getTimeUntilEndOfWork();
+            const panelRemaining = document.querySelector('#panel-remaining .panel-value');
+            if (panelRemaining) panelRemaining.textContent = timeInfo.text;
+        }
+
+        // ===== 模块整合与边缘情况处理 =====
+
+        // 确保月薪加载后触发计算
+        (function initApp() {
+            // 如果loadSalary已设置monthlySalary，触发重置让计算引擎更新
+            if (monthlySalary) {
+                NEED_RESET = true;
+            }
+            
+            // 月初/月末边缘情况提示
+            checkMonthBoundary();
+        })();
+
+        // 检查月初/月末边缘情况
+        function checkMonthBoundary() {
+            const now = new Date();
+            const firstWD = getFirstWorkingDayOfMonth(now.getFullYear(), now.getMonth());
+            
+            // 月初：第一个工作日还未到
+            if (firstWD && now < firstWD) {
+                const coreEl = document.getElementById('core-earnings');
+                if (coreEl) coreEl.textContent = '¥0.00';
+                const remainingEl = document.querySelector('#panel-remaining .panel-value');
+                if (remainingEl) remainingEl.textContent = '本月工作尚未开始';
+                
+                // 计算距第一个工作日的时间
+                const daysUntil = Math.ceil((firstWD - now) / (1000 * 60 * 60 * 24));
+                const workdaysEl = document.querySelector('#panel-workdays .panel-value');
+                if (workdaysEl) workdaysEl.textContent = daysUntil + '天后开始';
+            }
+            
+            // 月末：所有工作日已过
+            const { days, count } = getWorkingDaysInMonth(now.getFullYear(), now.getMonth());
+            if (days.length > 0) {
+                const lastWD = days[days.length - 1];
+                const lastWDEnd = new Date(lastWD);
+                lastWDEnd.setHours(WORK_END_HOUR, 0, 0, 0);
+                if (now > lastWDEnd) {
+                    const remainingEl = document.querySelector('#panel-remaining .panel-value');
+                    if (remainingEl) remainingEl.textContent = '本月已结束';
+                }
+            }
+        }
+
+        // 监听localStorage变化（跨标签页同步）
+        window.addEventListener('storage', function(e) {
+            if (e.key === 'salary_clock_monthly_salary') {
+                if (e.newValue) {
+                    const input = document.getElementById('salary-input');
+                    if (input) input.value = e.newValue;
+                    saveSalary(e.newValue);
+                } else {
+                    monthlySalary = null;
+                    const input = document.getElementById('salary-input');
+                    if (input) input.value = '';
+                    const coreEl = document.getElementById('core-earnings');
+                    if (coreEl) coreEl.textContent = '¥--.--';
+                }
+            }
+        });
+
+        // 性能监控：如果Canvas帧率过低，减少粒子
+        (function monitorPerformance() {
+            let frameCount = 0;
+            let lastFpsCheck = performance.now();
+            let lowFpsCount = 0;
+            
+            function checkFps() {
+                frameCount++;
+                const now = performance.now();
+                if (now - lastFpsCheck >= 3000) {
+                    const fps = frameCount / ((now - lastFpsCheck) / 1000);
+                    if (fps < 25) {
+                        lowFpsCount++;
+                        if (lowFpsCount >= 3 && typeof MAX_PARTICLES !== 'undefined') {
+                            // 降级：减少粒子上限
+                            if (coinParticles && coinParticles.length > 30) {
+                                coinParticles.splice(30);
+                            }
+                        }
+                    } else {
+                        lowFpsCount = 0;
+                    }
+                    frameCount = 0;
+                    lastFpsCheck = now;
+                }
+                if (typeof coinAnimationId !== 'undefined' || typeof calcAnimationId !== 'undefined') {
+                    requestAnimationFrame(checkFps);
+                }
+            }
+            requestAnimationFrame(checkFps);
+        })();
+
+        // 页面可见性变化时处理
+        document.addEventListener('visibilitychange', function() {
+            if (!document.hidden && monthlySalary) {
+                // 恢复可见时立即同步
+                NEED_RESET = true;
+            }
+        });
+    </script>
+</body>
+</html>
